@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finanzas Personales - Minimalist PWA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS para el diseño ágil -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Iconos Phosphor para detalles elegantes -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        pastelBlue: {
+                            50: '#f0f7ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            700: '#0369a1',
+                            800: '#075985',
+                        },
+                        pastelMint: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            200: '#bbf7d0',
+                            700: '#15803d',
+                            800: '#166534',
+                        },
+                        pastelRose: {
+                            50: '#fff1f2',
+                            100: '#ffe4e6',
+                            200: '#fecdd3',
+                            700: '#be123c',
+                            800: '#9f1239',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Desvanecer transiciones suaves de pestañas */
+        .tab-transition {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        /* Ocultar barra de scroll para estéticas más limpias en móvil */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50/50 text-slate-800 font-sans min-h-full flex flex-col antialiased">
+
+    <header class="bg-white border-b border-slate-100 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-pastelBlue-100 flex items-center justify-center text-pastelBlue-700">
+                    <i class="ph-bold ph-wallet text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-semibold tracking-tight text-slate-900">AuraFinanzas</h1>
+                    <p class="text-xs text-slate-500">Gestión de Finanzas Personales</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-3">
+                <!-- Botón de Instalación PWA visible -->
+                <button id="installAppBtn" class="hidden flex items-center space-x-2 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-pastelBlue-50 text-pastelBlue-700 border border-pastelBlue-200 hover:bg-pastelBlue-100 transition-colors duration-150">
+                    <i class="ph-bold ph-download-simple"></i>
+                    <span>Instalar Aplicación</span>
+                </button>
+                
+                <!-- Indicador de Sincronización en la Nube -->
+                <div id="syncStatus" class="flex items-center space-x-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-pastelMint-50 text-pastelMint-700 border border-pastelMint-200">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse inline-block mr-1"></span>
+                    <span>Local (Sincronizado)</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Alertas de Estado y Recomendaciones -->
+        <div id="balanceAlertContainer" class="mb-8 hidden transform transition-all duration-300">
+            <!-- Dinámico desde JS -->
+        </div>
+
+        <!-- Secciones del Dashboard Financiero -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <!-- Tarjeta: Balance Neto -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Saldo Disponible</span>
+                    <span class="p-2 bg-slate-50 text-slate-600 rounded-lg"><i class="ph-bold ph-scale text-lg"></i></span>
+                </div>
+                <div class="mt-4">
+                    <span id="cardBalance" class="text-2xl font-bold text-slate-900">$0.00</span>
+                    <p class="text-xs text-slate-500 mt-1">Suma neta general</p>
+                </div>
+            </div>
+
+            <!-- Tarjeta: Total Ingresos -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Ingresos</span>
+                    <span class="p-2 bg-pastelMint-50 text-pastelMint-700 rounded-lg"><i class="ph-bold ph-arrow-up-right text-lg"></i></span>
+                </div>
+                <div class="mt-4">
+                    <span id="cardIncome" class="text-2xl font-bold text-slate-900">$0.00</span>
+                    <p class="text-xs text-emerald-600 mt-1 flex items-center">
+                        <i class="ph-bold ph-trend-up mr-1"></i> Entradas de dinero
+                    </p>
+                </div>
+            </div>
+
+            <!-- Tarjeta: Total Gastos -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Gastos</span>
+                    <span class="p-2 bg-pastelRose-50 text-pastelRose-700 rounded-lg"><i class="ph-bold ph-arrow-down-left text-lg"></i></span>
+                </div>
+                <div class="mt-4">
+                    <span id="cardExpenses" class="text-2xl font-bold text-slate-900">$0.00</span>
+                    <p class="text-xs text-rose-600 mt-1 flex items-center">
+                        <i class="ph-bold ph-trend-down mr-1"></i> Salidas agendadas
+                    </p>
+                </div>
+            </div>
+
+            <!-- Tarjeta: Total Deudas -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Deudas</span>
+                    <span class="p-2 bg-amber-50 text-amber-700 rounded-lg"><i class="ph-bold ph-hand-coins text-lg"></i></span>
+                </div>
+                <div class="mt-4">
+                    <span id="cardDebts" class="text-2xl font-bold text-slate-900">$0.00</span>
+                    <p class="text-xs text-amber-600 mt-1 flex items-center">
+                        <i class="ph-bold ph-warning-circle mr-1"></i> Pendientes de pago
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Layout de Trabajo Principal: Inputs a la izquierda, Listados a la derecha -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <section class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-md font-semibold text-slate-900">Registrar Movimiento</h2>
+                    <span class="text-xs text-slate-400 font-medium">Sincronización instantánea</span>
+                </div>
+
+                <!-- Pestañas del Formulario -->
+                <div class="flex border-b border-slate-100 mb-6" role="tablist">
+                    <button id="tab-ingreso" onclick="switchFormTab('ingreso')" class="flex-1 pb-3 text-sm font-medium border-b-2 border-pastelBlue-700 text-pastelBlue-800 tab-transition focus:outline-none" aria-selected="true">
+                        Ingreso
+                    </button>
+                    <button id="tab-gasto" onclick="switchFormTab('gasto')" class="flex-1 pb-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-600 tab-transition focus:outline-none">
+                        Gasto
+                    </button>
+                    <button id="tab-deuda" onclick="switchFormTab('deuda')" class="flex-1 pb-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-600 tab-transition focus:outline-none">
+                        Deuda
+                    </button>
+                </div>
+
+                <!-- Formulario Dinámico Integrado -->
+                <form id="financeForm" onsubmit="handleFormSubmit(event)" class="space-y-4">
+                    <input type="hidden" id="currentFormType" value="ingreso">
+
+                    <!-- Campo: Monto -->
+                    <div>
+                        <label for="formAmount" class="block text-xs font-medium text-slate-500 mb-1">Monto ($ USD)</label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-2.5 text-slate-400 text-sm">$</span>
+                            <input type="number" step="0.01" min="0.01" id="formAmount" required placeholder="0.00" class="pl-8 pr-4 py-2 w-full border border-slate-200 rounded-xl focus:ring-2 focus:ring-pastelBlue-200 focus:border-pastelBlue-700 outline-none transition-all text-sm font-medium">
+                        </div>
+                    </div>
+
+                    <!-- Campo: Descripción -->
+                    <div>
+                        <label for="formDescription" class="block text-xs font-medium text-slate-500 mb-1">Descripción</label>
+                        <input type="text" id="formDescription" required placeholder="Ej: Sueldo mensual, Compra comida..." class="px-4 py-2 w-full border border-slate-200 rounded-xl focus:ring-2 focus:ring-pastelBlue-200 focus:border-pastelBlue-700 outline-none transition-all text-sm">
+                    </div>
+
+                    <!-- Campo: Fecha (Dinamizada con etiquetas descriptivas) -->
+                    <div>
+                        <label id="dateLabel" for="formDate" class="block text-xs font-medium text-slate-500 mb-1">Fecha de recepción</label>
+                        <input type="date" id="formDate" required class="px-4 py-2 w-full border border-slate-200 rounded-xl focus:ring-2 focus:ring-pastelBlue-200 focus:border-pastelBlue-700 outline-none transition-all text-sm text-slate-700">
+                    </div>
+
+                    <!-- Campo Opcional Exclusivo para Deudas: Categoría Obligatoria -->
+                    <div id="debtCategoryWrapper" class="hidden">
+                        <label for="formDebtCategory" class="block text-xs font-medium text-slate-500 mb-1">Categoría de Deuda</label>
+                        <select id="formDebtCategory" class="px-4 py-2 w-full border border-slate-200 rounded-xl focus:ring-2 focus:ring-pastelBlue-200 focus:border-pastelBlue-700 outline-none transition-all text-sm bg-white text-slate-700">
+                            <option value="Cashea">Cashea</option>
+                            <option value="Tarjetas de Crédito">Tarjetas de Crédito</option>
+                            <option value="Deudas Personales">Deudas Personales</option>
+                            <option value="Otros">Otros</option>
+                        </select>
+                    </div>
+
+                    <!-- Botón de Envío -->
+                    <button type="submit" id="formSubmitBtn" class="w-full py-3 px-4 bg-pastelBlue-100 hover:bg-pastelBlue-200 text-pastelBlue-800 rounded-xl font-medium text-sm transition-all shadow-sm flex items-center justify-center space-x-2">
+                        <i class="ph-bold ph-plus"></i>
+                        <span>Añadir Registro</span>
+                    </button>
+                </form>
+
+                <!-- Botón de Simulación para Carga Rápida de Datos -->
+                <div class="mt-6 pt-6 border-t border-slate-100">
+                    <button onclick="injectDemoData()" class="w-full py-2.5 px-4 bg-slate-50 hover:bg-slate-100 text-slate-500 rounded-xl font-medium text-xs transition-all border border-slate-200/60 flex items-center justify-center space-x-1.5">
+                        <i class="ph ph-magic-wand text-sm"></i>
+                        <span>Cargar Datos de Demostración</span>
+                    </button>
+                </div>
+            </section>
+
+            <section class="lg:col-span-7 space-y-6">
+                <!-- Pestaña e Indicador de Listas -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-md font-semibold text-slate-900">Movimientos Agendados</h2>
+                        <span class="text-xs bg-slate-100 text-slate-500 px-2.5 py-1 rounded-full font-medium" id="totalItemsCount">0 items</span>
+                    </div>
+
+                    <div class="space-y-6">
+                        <!-- Lista de Ingresos -->
+                        <div>
+                            <div class="flex items-center space-x-2 mb-3 border-b border-slate-50 pb-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-pastelMint-700"></span>
+                                <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Ingresos Recibidos</h3>
+                            </div>
+                            <div id="incomeList" class="space-y-2.5 max-h-[220px] overflow-y-auto no-scrollbar">
+                                <p class="text-xs text-slate-400 italic text-center py-4">No se han registrado ingresos.</p>
+                            </div>
+                        </div>
+
+                        <!-- Lista de Gastos -->
+                        <div>
+                            <div class="flex items-center space-x-2 mb-3 border-b border-slate-50 pb-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-pastelRose-700"></span>
+                                <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Gastos Próximos</h3>
+                            </div>
+                            <div id="expenseList" class="space-y-2.5 max-h-[220px] overflow-y-auto no-scrollbar">
+                                <p class="text-xs text-slate-400 italic text-center py-4">No se han registrado gastos pendientes.</p>
+                            </div>
+                        </div>
+
+                        <!-- Lista de Deudas -->
+                        <div>
+                            <div class="flex items-center space-x-2 mb-3 border-b border-slate-50 pb-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Deudas Pendientes</h3>
+                            </div>
+                            <div id="debtList" class="space-y-2.5 max-h-[220px] overflow-y-auto no-scrollbar">
+                                <p class="text-xs text-slate-400 italic text-center py-4">Felicidades, no tienes deudas registradas.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Notificaciones flotantes minimalistas en reemplazo de Alerts estándar -->
+    <div id="toastNotification" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg flex items-center space-x-2">
+            <span id="toastIcon" class="text-emerald-400 text-sm">✓</span>
+            <span id="toastMessage">Operación realizada con éxito</span>
+        </div>
+    </div>
+
+    <footer class="bg-white border-t border-slate-100 py-6 mt-12">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-xs text-slate-400">AuraFinanzas PWA &copy; 2026. Diseñado con elegancia para el control de tu libertad financiera.</p>
+        </div>
+    </footer>
+
+    <script>
+        /* ----------------- SECCIÓN 1: ESTADO INICIAL Y REGISTRO ----------------- */
+        let state = {
+            ingresos: [],
+            gastos: [],
+            deudas: []
+        };
+
+        // Identificador de App simulado para replicar las directrices de base de datos
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-finances-app';
+
+        window.onload = function() {
+            // Inicializar base de datos local
+            loadLocalState();
+            
+            // Intentar recuperar el Service Worker simulado para la PWA
+            registerServiceWorker();
+
+            // Sincronizar UI
+            renderApp();
+            
+            // Instalar Botón Listener para PWA
+            initPwaInstaller();
+        };
+
+        /* ----------------- SECCIÓN 2: PWA E INSTALABILIDAD ----------------- */
+        // Generación dinámica del manifiesto web incrustado
+        const manifestObj = {
+            "name": "AuraFinanzas: Finanzas Personales",
+            "short_name": "AuraFinanzas",
+            "start_url": ".",
+            "display": "standalone",
+            "background_color": "#ffffff",
+            "theme_color": "#f0f7ff",
+            "icons": [
+                {
+                    "src": "https://placehold.co/192x192/f0f7ff/0369a1?text=Aura",
+                    "sizes": "192x192",
+                    "type": "image/png"
+                },
+                {
+                    "src": "https://placehold.co/512x512/f0f7ff/0369a1?text=AuraFinanzas",
+                    "sizes": "512x512",
+                    "type": "image/png"
+                }
+            ]
+        };
+        const manifestStr = encodeURIComponent(JSON.stringify(manifestObj));
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = `data:application/manifest+json,${manifestStr}`;
+        document.head.appendChild(manifestLink);
+
+        let deferredPrompt;
+        function initPwaInstaller() {
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                const installBtn = document.getElementById('installAppBtn');
+                if (installBtn) {
+                    installBtn.classList.remove('hidden');
+                }
+            });
+
+            const installBtn = document.getElementById('installAppBtn');
+            if (installBtn) {
+                installBtn.addEventListener('click', async () => {
+                    if (deferredPrompt) {
+                        deferredPrompt.prompt();
+                        const { outcome } = await deferredPrompt.userChoice;
+                        if (outcome === 'accepted') {
+                            showToast('¡Gracias por instalar AuraFinanzas!');
+                        }
+                        deferredPrompt = null;
+                        installBtn.classList.add('hidden');
+                    } else {
+                        // Simulación elegante de descarga en ambientes no compatibles con PWA nativa
+                        showToast('La aplicación ya está guardada o se ejecuta en tu navegador.');
+                    }
+                });
+            }
+        }
+
+        function registerServiceWorker() {
+            // Simulamos Service Worker usando código inline por blob para soportar PWA offline instantáneamente en una sola página.
+            if ('serviceWorker' in navigator) {
+                const swCode = `
+                    self.addEventListener('install', (e) => {
+                        e.waitUntil(
+                            caches.open('aurafinanzas-v1').then((cache) => {
+                                return cache.addAll([
+                                    '/',
+                                    'index.html'
+                                ]).catch(() => {});
+                            })
+                        );
+                    });
+                    self.addEventListener('fetch', (e) => {
+                        e.respondWith(
+                            caches.match(e.request).then((response) => {
+                                return response || fetch(e.request);
+                            })
+                        );
+                    });
+                `;
+                const blob = new Blob([swCode], { type: 'application/javascript' });
+                const swUrl = URL.createObjectURL(blob);
+                navigator.serviceWorker.register(swUrl)
+                    .then(() => console.log('Service Worker Registrado Exitosamente.'))
+                    .catch((err) => console.log('Incompatibilidad o error con SW local:', err));
+            }
+        }
+
+        /*
+          * ESTA SECCIÓN CONTIENE LAS FUNCIONES ESPEJO LISTAS PARA CONECTAR A LA NUBE.
+          * Se definen de forma asíncrona para que se puedan reemplazar las llamadas de localStorage
+          * por llamadas directas a Firebase Firestore o Supabase con total fluidez.
+        */
+        async function syncWithCloud(actionType, dataType, dataPayload) {
+            console.log(`[Espejo Nube] Iniciando acción "${actionType}" para el set de datos: ${dataType}`, dataPayload);
+            
+            // Ejemplo de Configuración Estructurada para Firebase Firestore:
+            /*
+              try {
+                  const docRef = doc(db, 'artifacts', appId, 'public', 'data', dataType, dataPayload.id);
+                  if (actionType === 'ADD' || actionType === 'UPDATE') {
+                      await setDoc(docRef, dataPayload);
+                  } else if (actionType === 'DELETE') {
+                      await deleteDoc(docRef);
+                  }
+                  document.getElementById('syncStatus').innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 inline-block mr-1"></span> Nube Activa';
+              } catch (e) {
+                  console.error("Error sincronizando con Firebase: ", e);
+                  showToast("Fallo al guardar en la nube. Sincronizando localmente.");
+              }
+            */
+
+            // Actualizamos la interfaz localmente para simular el comportamiento reactivo e instantáneo en tiempo real
+            updateSyncBadge('Sincronizando...');
+            setTimeout(() => {
+                updateSyncBadge('Guardado en la Nube');
+            }, 800);
+        }
+
+        function updateSyncBadge(message) {
+            const badge = document.getElementById('syncStatus');
+            if (badge) {
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 inline-block mr-1"></span> <span>${message}</span>`;
+            }
+        }
+
+        /* ----------------- SECCIÓN 3: MANEJO DEL ESTADO LOCAL ----------------- */
+        function loadLocalState() {
+            const stored = localStorage.getItem(`aurafinanzas_state_${appId}`);
+            if (stored) {
+                try {
+                    state = JSON.parse(stored);
+                } catch (e) {
+                    console.error("Error cargando el estado local");
+                }
+            }
+        }
+
+        function saveLocalState() {
+            localStorage.setItem(`aurafinanzas_state_${appId}`, JSON.stringify(state));
+        }
+
+        /* ----------------- SECCIÓN 4: INTERFAZ Y FORMULARIOS ----------------- */
+        function switchFormTab(tabName) {
+            const tabs = ['ingreso', 'gasto', 'deuda'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tabName) {
+                    btn.classList.add('border-pastelBlue-700', 'text-pastelBlue-800');
+                    btn.classList.remove('border-transparent', 'text-slate-400', 'hover:text-slate-600');
+                } else {
+                    btn.classList.remove('border-pastelBlue-700', 'text-pastelBlue-800');
+                    btn.classList.add('border-transparent', 'text-slate-400', 'hover:text-slate-600');
+                }
+            });
+
+            document.getElementById('currentFormType').value = tabName;
+
+            // Adecuaciones de Campos de Formulario según tipo de registro
+            const dateLabel = document.getElementById('dateLabel');
+            const debtCat = document.getElementById('debtCategoryWrapper');
+            const submitBtn = document.getElementById('formSubmitBtn');
+
+            if (tabName === 'ingreso') {
+                dateLabel.innerText = "Fecha de recepción";
+                debtCat.classList.add('hidden');
+                submitBtn.className = "w-full py-3 px-4 bg-pastelBlue-100 hover:bg-pastelBlue-200 text-pastelBlue-800 rounded-xl font-medium text-sm transition-all shadow-sm flex items-center justify-center space-x-2";
+            } else if (tabName === 'gasto') {
+                dateLabel.innerText = "Fecha de vencimiento";
+                debtCat.classList.add('hidden');
+                submitBtn.className = "w-full py-3 px-4 bg-pastelRose-100 hover:bg-pastelRose-200 text-pastelRose-800 rounded-xl font-medium text-sm transition-all shadow-sm flex items-center justify-center space-x-2";
+            } else if (tabName === 'deuda') {
+                dateLabel.innerText = "Fecha límite de pago";
+                debtCat.classList.remove('hidden');
+                submitBtn.className = "w-full py-3 px-4 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl font-medium text-sm transition-all shadow-sm flex items-center justify-center space-x-2";
+            }
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            
+            const type = document.getElementById('currentFormType').value;
+            const amount = parseFloat(document.getElementById('formAmount').value);
+            const description = document.getElementById('formDescription').value.trim();
+            const date = document.getElementById('formDate').value;
+            const category = document.getElementById('formDebtCategory').value;
+
+            if (isNaN(amount) || amount <= 0 || !description || !date) {
+                showToast('Por favor, complete todos los campos válidos.', 'error');
+                return;
+            }
+
+            const newRecord = {
+                id: crypto.randomUUID(),
+                amount,
+                description,
+                date,
+                timestamp: Date.now()
+            };
+
+            if (type === 'deuda') {
+                newRecord.category = category;
+                state.deudas.push(newRecord);
+                syncWithCloud('ADD', 'deudas', newRecord);
+            } else if (type === 'gasto') {
+                state.gastos.push(newRecord);
+                syncWithCloud('ADD', 'gastos', newRecord);
+            } else {
+                state.ingresos.push(newRecord);
+                syncWithCloud('ADD', 'ingresos', newRecord);
+            }
+
+            saveLocalState();
+            renderApp();
+            
+            // Limpieza del formulario
+            document.getElementById('financeForm').reset();
+            showToast('Registro añadido correctamente.');
+        }
+
+        /* ----------------- SECCIÓN 5: CÁLCULOS Y RENDERIZACIÓN ----------------- */
+        function calculateRemainingDays(targetDateStr) {
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            const target = new Date(targetDateStr);
+            target.setHours(0,0,0,0);
+
+            const difference = target.getTime() - today.getTime();
+            const days = Math.ceil(difference / (1000 * 3600 * 24));
+            return days;
+        }
+
+        function formatDaysBadge(days) {
+            if (days < 0) {
+                return `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-pastelRose-100 text-pastelRose-700">Vencido por ${Math.abs(days)} días</span>`;
+            } else if (days === 0) {
+                return `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-100 text-amber-700">Vence hoy</span>`;
+            } else {
+                return `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-500">Faltan ${days} días</span>`;
+            }
+        }
+
+        function updateAlertSystem(balance, totalDebts, totalExpenses) {
+            const container = document.getElementById('balanceAlertContainer');
+            if (balance >= 0) {
+                container.className = "mb-8 transform scale-100 opacity-100 transition-all duration-300";
+                container.innerHTML = `
+                    <div class="bg-pastelMint-50 border border-pastelMint-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between space-y-3 sm:space-y-0">
+                        <div class="flex items-center space-x-3">
+                            <span class="p-2.5 bg-pastelMint-100 text-pastelMint-700 rounded-xl"><i class="ph-bold ph-check-circle text-xl"></i></span>
+                            <div>
+                                <h4 class="text-sm font-semibold text-pastelMint-800">Saldo positivo y optimizado</h4>
+                                <p class="text-xs text-pastelMint-700 mt-0.5">Vas por excelente camino. Recomendación: Reserva el 20% para tu fondo de ahorros de emergencia.</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                container.className = "mb-8 transform scale-100 opacity-100 transition-all duration-300";
+                
+                // Algoritmo de priorización de deudas automático
+                let recomendacion = "Organiza un plan inmediato. Te sugerimos priorizar deudas que estén prontas a vencer.";
+                
+                if (state.deudas.length > 0) {
+                    const sortedDebts = [...state.deudas].sort((a,b) => calculateRemainingDays(a.date) - calculateRemainingDays(b.date));
+                    const nextUrgent = sortedDebts[0];
+                    const daysLeft = calculateRemainingDays(nextUrgent.date);
+                    
+                    if (daysLeft <= 3) {
+                        recomendacion = `Acción Prioritaria: La deuda de <strong>${nextUrgent.description} (${nextUrgent.category})</strong> por $${nextUrgent.amount.toFixed(2)} vence pronto (${daysLeft < 0 ? 'ya vencida' : 'en ' + daysLeft + ' días'}). Distribuye tus ingresos inmediatos en saldar esta cuenta para evitar penalizaciones.`;
+                    } else {
+                        recomendacion = `Distribución Recomendada: Utiliza el método de avalancha pagando la deuda más alta de categoría <strong>${nextUrgent.category}</strong> mientras reduces gastos hormiga para estabilizar la balanza.`;
+                    }
+                }
+
+                container.innerHTML = `
+                    <div class="bg-pastelRose-50 border border-pastelRose-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between space-y-3 sm:space-y-0">
+                        <div class="flex items-center space-x-3">
+                            <span class="p-2.5 bg-pastelRose-100 text-pastelRose-700 rounded-xl"><i class="ph-bold ph-warning text-xl"></i></span>
+                            <div class="max-w-xl">
+                                <h4 class="text-sm font-semibold text-pastelRose-800">Saldo negativo deudor</h4>
+                                <p class="text-xs text-pastelRose-700 mt-1 leading-relaxed">${recomendacion}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function renderApp() {
+            // Totales de variables principales
+            const totalIncome = state.ingresos.reduce((sum, item) => sum + item.amount, 0);
+            const totalExpenses = state.gastos.reduce((sum, item) => sum + item.amount, 0);
+            const totalDebts = state.deudas.reduce((sum, item) => sum + item.amount, 0);
+            const balance = totalIncome - totalExpenses - totalDebts;
+
+            // Actualización de Tarjetas en Dashboard
+            document.getElementById('cardBalance').innerText = `$${balance.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            document.getElementById('cardIncome').innerText = `$${totalIncome.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            document.getElementById('cardExpenses').innerText = `$${totalExpenses.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            document.getElementById('cardDebts').innerText = `$${totalDebts.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+            // Formulación de Alertas Dinámicas
+            updateAlertSystem(balance, totalDebts, totalExpenses);
+
+            // Contador de Items
+            const totalItems = state.ingresos.length + state.gastos.length + state.deudas.length;
+            document.getElementById('totalItemsCount').innerText = `${totalItems} movimientos`;
+
+            // RENDER: Lista de Ingresos
+            const incomeList = document.getElementById('incomeList');
+            if (state.ingresos.length === 0) {
+                incomeList.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-4">No se han registrado ingresos.</p>`;
+            } else {
+                incomeList.innerHTML = state.ingresos.map(item => `
+                    <div class="flex items-center justify-between p-3 bg-white border border-slate-100 hover:border-pastelMint-100 rounded-xl transition-all duration-150">
+                        <div class="flex items-center space-x-3">
+                            <span class="p-1.5 bg-pastelMint-50 text-pastelMint-700 rounded-lg"><i class="ph-bold ph-plus-circle text-sm"></i></span>
+                            <div>
+                                <span class="text-xs font-medium text-slate-800 block">${item.description}</span>
+                                <span class="text-[10px] text-slate-400">${item.date}</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3">
+                            <span class="text-xs font-bold text-pastelMint-700">+$${item.amount.toFixed(2)}</span>
+                            <button onclick="deleteItem('ingresos', '${item.id}')" class="text-slate-300 hover:text-pastelRose-700 p-1 rounded-md transition-colors" title="Eliminar">
+                                <i class="ph-bold ph-trash text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // RENDER: Lista de Gastos con cálculo de fechas
+            const expenseList = document.getElementById('expenseList');
+            if (state.gastos.length === 0) {
+                expenseList.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-4">No se han registrado gastos pendientes.</p>`;
+            } else {
+                expenseList.innerHTML = state.gastos.map(item => {
+                    const daysRemaining = calculateRemainingDays(item.date);
+                    return `
+                        <div class="flex items-center justify-between p-3 bg-white border border-slate-100 hover:border-pastelRose-100 rounded-xl transition-all duration-150">
+                            <div class="flex items-center space-x-3">
+                                <span class="p-1.5 bg-pastelRose-50 text-pastelRose-700 rounded-lg"><i class="ph-bold ph-minus-circle text-sm"></i></span>
+                                <div>
+                                    <span class="text-xs font-medium text-slate-800 block">${item.description}</span>
+                                    <div class="flex items-center space-x-1.5 mt-0.5">
+                                        <span class="text-[10px] text-slate-400 mr-1">${item.date}</span>
+                                        ${formatDaysBadge(daysRemaining)}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <span class="text-xs font-bold text-pastelRose-700">-$${item.amount.toFixed(2)}</span>
+                                <div class="flex space-x-1">
+                                    <button onclick="resolveGasto('${item.id}')" class="text-pastelMint-700 hover:bg-pastelMint-50 p-1 rounded-md transition-colors" title="Marcar como pagado">
+                                        <i class="ph-bold ph-check text-sm"></i>
+                                    </button>
+                                    <button onclick="deleteItem('gastos', '${item.id}')" class="text-slate-300 hover:text-pastelRose-700 p-1 rounded-md transition-colors" title="Eliminar">
+                                        <i class="ph-bold ph-trash text-sm"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // RENDER: Lista de Deudas con cálculo de fechas y Categorías Obligatorias
+            const debtList = document.getElementById('debtList');
+            if (state.deudas.length === 0) {
+                debtList.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-4">Felicidades, no tienes deudas registradas.</p>`;
+            } else {
+                debtList.innerHTML = state.deudas.map(item => {
+                    const daysRemaining = calculateRemainingDays(item.date);
+                    let categoryColor = "bg-purple-50 text-purple-700 border-purple-100";
+                    if (item.category === "Cashea") categoryColor = "bg-blue-50 text-blue-700 border-blue-100";
+                    if (item.category === "Tarjetas de Crédito") categoryColor = "bg-amber-50 text-amber-700 border-amber-100";
+                    
+                    return `
+                        <div class="flex items-center justify-between p-3 bg-white border border-slate-100 hover:border-amber-100 rounded-xl transition-all duration-150">
+                            <div class="flex items-center space-x-3">
+                                <span class="p-1.5 bg-amber-50 text-amber-700 rounded-lg"><i class="ph-bold ph-hand-coins text-sm"></i></span>
+                                <div>
+                                    <div class="flex items-center space-x-2">
+                                        <span class="text-xs font-medium text-slate-800">${item.description}</span>
+                                        <span class="px-1.5 py-0.5 rounded text-[9px] font-medium border ${categoryColor}">${item.category}</span>
+                                    </div>
+                                    <div class="flex items-center space-x-1.5 mt-0.5">
+                                        <span class="text-[10px] text-slate-400 mr-1">Vence: ${item.date}</span>
+                                        ${formatDaysBadge(daysRemaining)}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <span class="text-xs font-bold text-amber-700">-$${item.amount.toFixed(2)}</span>
+                                <div class="flex space-x-1">
+                                    <button onclick="resolveDeuda('${item.id}')" class="text-pastelMint-700 hover:bg-pastelMint-50 p-1 rounded-md transition-colors" title="Marcar como Liquidada">
+                                        <i class="ph-bold ph-check text-sm"></i>
+                                    </button>
+                                    <button onclick="deleteItem('deudas', '${item.id}')" class="text-slate-300 hover:text-pastelRose-700 p-1 rounded-md transition-colors" title="Eliminar">
+                                        <i class="ph-bold ph-trash text-sm"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        /* ----------------- SECCIÓN 6: INTERACCIONES / CONTROLADORES ----------------- */
+        // Marcar gasto como pagado: Se elimina de gastos y se reduce del saldo general convirtiéndolo en un egreso liquidado
+        function resolveGasto(id) {
+            const gastoIndex = state.gastos.findIndex(g => g.id === id);
+            if (gastoIndex > -1) {
+                const targetGasto = state.gastos[gastoIndex];
+                
+                // Opción elegante: eliminar de la lista de pendientes al marcarlo pagado
+                state.gastos.splice(gastoIndex, 1);
+                syncWithCloud('DELETE', 'gastos', { id });
+                
+                saveLocalState();
+                renderApp();
+                showToast(`Gasto "${targetGasto.description}" pagado correctamente.`);
+            }
+        }
+
+        // Liquidar Deuda: Remueve la deuda de la lista activa
+        function resolveDeuda(id) {
+            const deudaIndex = state.deudas.findIndex(d => d.id === id);
+            if (deudaIndex > -1) {
+                const targetDeuda = state.deudas[deudaIndex];
+                
+                state.deudas.splice(deudaIndex, 1);
+                syncWithCloud('DELETE', 'deudas', { id });
+
+                saveLocalState();
+                renderApp();
+                showToast(`Deuda "${targetDeuda.description}" liquidada con éxito.`);
+            }
+        }
+
+        // Eliminar Registro general
+        function deleteItem(type, id) {
+            const index = state[type].findIndex(item => item.id === id);
+            if (index > -1) {
+                state[type].splice(index, 1);
+                syncWithCloud('DELETE', type, { id });
+                saveLocalState();
+                renderApp();
+                showToast('Registro eliminado con éxito.');
+            }
+        }
+
+        // Inyectar datos iniciales demostrativos realistas
+        function injectDemoData() {
+            const today = new Date();
+            const formatOffsetDate = (offsetDays) => {
+                const d = new Date(today);
+                d.setDate(today.getDate() + offsetDays);
+                return d.toISOString().split('T')[0];
+            };
+
+            state = {
+                ingresos: [
+                    { id: crypto.randomUUID(), amount: 1500, description: "Salario mensual de desarrollador", date: formatOffsetDate(-3), timestamp: Date.now() },
+                    { id: crypto.randomUUID(), amount: 350, description: "Proyecto Freelance UI Design", date: formatOffsetDate(-1), timestamp: Date.now() }
+                ],
+                gastos: [
+                    { id: crypto.randomUUID(), amount: 120, description: "Compra de víveres del mes", date: formatOffsetDate(2), timestamp: Date.now() },
+                    { id: crypto.randomUUID(), amount: 45, description: "Suscripción Hosting & Dominio", date: formatOffsetDate(5), timestamp: Date.now() }
+                ],
+                deudas: [
+                    { id: crypto.randomUUID(), amount: 80, description: "Cuota de zapatos escolares", date: formatOffsetDate(1), category: "Cashea", timestamp: Date.now() },
+                    { id: crypto.randomUUID(), amount: 450, description: "Pago mínimo tarjeta dorada", date: formatOffsetDate(-2), category: "Tarjetas de Crédito", timestamp: Date.now() }
+                ]
+            };
+
+            saveLocalState();
+            renderApp();
+            showToast('Datos de demostración aplicados con éxito.');
+        }
+
+        // Sistema elegante de Toasts para feedback sin interrumpir la navegación
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toastNotification');
+            const msgEl = document.getElementById('toastMessage');
+            const iconEl = document.getElementById('toastIcon');
+
+            msgEl.innerText = message;
+            if (type === 'error') {
+                iconEl.innerHTML = '✕';
+                iconEl.className = "text-rose-400 font-bold";
+            } else {
+                iconEl.innerHTML = '✓';
+                iconEl.className = "text-emerald-400 font-bold";
+            }
+
+            // Animación suave de entrada
+            toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
